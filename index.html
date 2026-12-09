@@ -1593,7 +1593,14 @@
           var ct = r.headers.get("content-type") || "";
           return ct.indexOf("json") > -1 ? r.json().then(parseLinks) : r.text().then(parseLinks);
         })
-        .then(function (l) { return l.map(function (x) { return String(x || "").trim(); }).filter(Boolean); })
+        .then(function (l) {
+          l = l.map(function (x) { return String(x || "").trim(); }).filter(Boolean);
+          if (l.length === 1 && !/:\/\//.test(l[0]) && !/^\[Interface\]/i.test(l[0])) {
+            var dec = b64(l[0]);
+            l = /:\/\//.test(dec) ? dec.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean) : [];
+          }
+          return l.filter(function (x) { return /^[a-z][a-z0-9+.-]*:\/\//i.test(x) || /^\[Interface\]/i.test(x); });
+        })
         .catch(function () { return []; });
     }
 
@@ -1749,7 +1756,9 @@
       var u = S.user || {};
       var has = !!S.user;
       var name = g(u, ["username", "name", "email"]) || "—";
-      var st = stKey(g(u, ["status", "state", "enabled"]) || "active");
+      var stRaw = g(u, ["status", "state"]);
+      if (stRaw == null) stRaw = (u.enabled === false || u.enabled === "false") ? "disabled" : "active";
+      var st = stKey(stRaw);
 
       $("user").textContent = name;
       document.title = has && name !== "—" ? name : "پنل کاربری";
@@ -2135,20 +2144,41 @@
       return found;
     }
 
+    function wgKey(v) { return String(v || "").trim().replace(/\s/g, "+"); }
+
+    function wgList(v) {
+      return String(v || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean).join(", ");
+    }
+
     function wgText(raw) {
       raw = String(raw || "").trim();
       if (/^\[Interface\]/i.test(raw)) return raw + (raw.slice(-1) === "\n" ? "" : "\n");
       if (!/^wireguard:\/\//i.test(raw)) return null;
       try {
-        var u = new URL(raw), p = u.searchParams;
-        var pk = safe(u.username || wgParam(p, "privatekey"));
-        var pub = wgParam(p, "publickey"), addr = wgParam(p, "address"), ep = wgParam(p, "endpoint");
+        var rest = raw.replace(/^wireguard:\/\//i, ""), key = "";
+        var at = rest.indexOf("@"), cut = rest.search(/[?#]/);
+        if (at > -1 && (cut === -1 || at < cut)) { key = rest.slice(0, at); rest = rest.slice(at + 1); }
+        var u = new URL("wireguard://wg@" + rest), p = u.searchParams;
+        var pk = "";
+        try { pk = decodeURIComponent(key); } catch (e) { pk = key; }
+        pk = wgKey(pk || wgParam(p, "privatekey"));
+        var pub = wgKey(wgParam(p, "publickey")), addr = wgList(wgParam(p, "address")), ep = wgParam(p, "endpoint");
         if (!pk || !pub || !addr) return null;
         var host = u.hostname;
         if (host.indexOf(":") >= 0 && host[0] !== "[") host = "[" + host + "]";
         if (!ep) ep = u.port ? host + ":" + u.port : host;
-        return ["[Interface]", "PrivateKey = " + pk, "Address = " + addr, "", "[Peer]", "PublicKey = " + pub,
-          "AllowedIPs = 0.0.0.0/0, ::/0", "Endpoint = " + ep, "PersistentKeepalive = 25"].join("\n") + "\n";
+        var lines = ["[Interface]", "PrivateKey = " + pk, "Address = " + addr];
+        var dns = wgList(wgParam(p, "dns"));
+        if (dns) lines.push("DNS = " + dns);
+        var mtu = wgParam(p, "mtu");
+        if (mtu) lines.push("MTU = " + mtu);
+        lines.push("", "[Peer]", "PublicKey = " + pub);
+        var psk = wgKey(wgParam(p, "presharedkey"));
+        if (psk) lines.push("PresharedKey = " + psk);
+        lines.push("AllowedIPs = " + wgList(wgParam(p, "allowedips") || "0.0.0.0/0, ::/0"));
+        lines.push("Endpoint = " + ep);
+        lines.push("PersistentKeepalive = " + (wgParam(p, "keepalive") || wgParam(p, "persistentkeepalive") || "25"));
+        return lines.join("\n") + "\n";
       } catch (e) { return null; }
     }
 
@@ -2166,7 +2196,7 @@
     }
 
     function dl(text, name) {
-      var b = new Blob([text], { type: "text/plain" });
+      var b = new Blob([text], { type: "application/octet-stream" });
       var u = URL.createObjectURL(b);
       var a = document.createElement("a");
       a.href = u;
@@ -2174,7 +2204,7 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(u);
+      setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
     }
 
     function boot(c) {
@@ -2187,7 +2217,9 @@
       localStorage.setItem(LS.token, c.subUrl);
       load(true);
       fetchLinks().then(function (l) {
+        if (S.ctx !== c) return;
         S.links = l;
+        if ($("m-cfg").classList.contains("on")) paintCfgs();
       });
       fetchApps().then(function (a) { S.apps = a; paintApps(); });
       getInfo().then(function (r) { S.user = r.user; S.hdr = r.hdr; paint(); })
