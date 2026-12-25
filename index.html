@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="pgclock-plus" content="1.5.2">
+  <meta name="pgclock-plus" content="1.7.0">
   <title>پنل کاربری</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
@@ -63,7 +63,6 @@
       --os-gap: 8px;
       --os-pad: 12px;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
-      --dur: 0.42s;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -190,7 +189,9 @@
       font-weight: 700;
       width: 100%;
       line-height: 1;
-      margin: 0 0 16px;
+      /* room for descenders (g, y, _) inside the clipped box, without moving the layout */
+      padding-block: 0.35em;
+      margin: -0.35em 0 calc(16px - 0.35em);
       text-box-trim: trim-both;
       text-box-edge: cap alphabetic;
     }
@@ -328,6 +329,48 @@
 
     .renew-alert.on { display: flex; }
 
+    .login {
+      display: none;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      text-align: center;
+    }
+
+    .login-on > :not(.crown):not(.login) { display: none; }
+    .login-on > .login { display: block; }
+
+    .login-title {
+      margin-bottom: 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .login .renew-alert { margin-bottom: 12px; }
+
+    .login input {
+      width: 100%;
+      height: var(--h-ctl);
+      margin-bottom: 12px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      background: var(--bg-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      direction: ltr;
+      text-align: left;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .login input:focus { border-color: var(--accent); }
+    .login input::placeholder { color: var(--muted); opacity: 0.7; }
+
     .renew-dot,
     .stat-pulse {
       width: 8px;
@@ -356,10 +399,7 @@
     .notice.on { display: flex; }
 
     .notice #notice-t {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      min-width: 0;
       font-size: 0.84rem;
       font-weight: 700;
       color: #f0a040;
@@ -987,7 +1027,7 @@
       position: relative;
       width: min(230px, 100%);
       padding: 18px;
-      background: var(--bg-2);
+      background: #fff;
       border: 1px solid var(--line);
       border-radius: var(--r);
     }
@@ -1289,11 +1329,18 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="wrap" id="wrap">
     <div class="crown" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
 
+    <form class="login" id="login" novalidate>
+      <h1 class="login-title">ورود به اشتراک</h1>
+      <div class="renew-alert" id="login-error" role="alert"></div>
+      <input id="login-input" type="text" inputmode="url" placeholder="لینک یا توکن اشتراک" aria-label="لینک یا توکن اشتراک" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn" type="submit"><span>نمایش اشتراک</span></button>
+    </form>
+
     <header class="head">
-      <h1 class="user" id="user">—</h1>
+      <h1 class="user" id="user" dir="auto">—</h1>
       <p class="sub-status ok" id="sub-status">
         اشتراک شما <em class="sub-status-v" id="sub-status-v">—</em> است
       </p>
@@ -1366,7 +1413,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
           اپلیکیشن‌ها
         </div>
-        <div class="apps-body"><div class="empty">—</div></div>
+        <div class="apps-body" id="apps-body"><div class="empty">—</div></div>
       </div>
     </div>
   </div>
@@ -1400,9 +1447,7 @@
           <p class="qr-hint">اسکن کنید یا لینک را کپی کنید</p>
           <div class="link-row">
             <input id="sub-link" type="text" readonly>
-            <button type="button" id="copy-sub" data-ico="copy" aria-label="کپی" title="کپی">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            </button>
+            <button type="button" id="copy-sub" data-ico="copy" aria-label="کپی" title="کپی"></button>
           </div>
         </div>
       </div>
@@ -1446,6 +1491,40 @@
 
     function $(id) { return document.getElementById(id); }
 
+    // localStorage can be blocked or full; the page must work without it.
+    function storageGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+
+    function storageSet(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) {}
+    }
+
+    // Links come from the panel or its headers; never render script URLs.
+    function safeUrl(url) {
+      var value = String(url || "").trim();
+      var scheme = value.replace(/[\u0000-\u0020]/g, "").toLowerCase();
+      return /^(?:javascript|data|vbscript):/.test(scheme) ? "" : value;
+    }
+
+    function sameOrigin(url) {
+      try { return new URL(url).origin === location.origin; } catch (e) { return false; }
+    }
+
+    function copyWithSelection(text) {
+      var ta = document.createElement("textarea");
+      var ok = false;
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px;";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
     function esc(s) {
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;")
@@ -1483,15 +1562,15 @@
     }
 
     function copy(txt, btn) {
+      txt = String(txt || "");
       function ok() { flashCopy(btn); }
-      if (navigator.clipboard) return navigator.clipboard.writeText(String(txt || "")).then(ok);
-      var t = document.createElement("textarea");
-      t.value = String(txt || "");
-      document.body.appendChild(t);
-      t.select();
-      document.execCommand("copy");
-      document.body.removeChild(t);
-      ok();
+      function fallback() {
+        if (copyWithSelection(txt)) return ok();
+        // Copying is blocked: show the text so it can be selected by hand.
+        window.prompt("کپی خودکار انجام نشد؛ متن را انتخاب و کپی کنید:", txt);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fallback);
+      else fallback();
     }
 
     function cleanToken(v) {
@@ -1508,7 +1587,10 @@
           var u = new URL(raw);
           for (var i = 0; i < TOKEN_KEYS.length; i++) {
             var q = u.searchParams.get(TOKEN_KEYS[i]);
-            if (q) return { panel: u.searchParams.get("panel") || u.searchParams.get("panel_url") || u.origin, token: cleanToken(q) };
+            if (q) {
+              if (/^https?:\/\//i.test(q)) return parseInput(q);
+              return { panel: u.searchParams.get("panel") || u.searchParams.get("panel_url") || u.searchParams.get("base_url") || (/^https?:$/.test(u.protocol) ? u.origin : ""), token: cleanToken(q) };
+            }
           }
           var path = u.pathname.replace(/\/+$/, "").replace(/\/(?:info|apps|links|raw|usage)$/i, "");
           var parts = path.split("/").filter(Boolean);
@@ -1521,6 +1603,8 @@
         var ps = p.split("/").filter(Boolean);
         if (ps.length) return { token: cleanToken(ps[ps.length - 1]), subPath: p.charAt(0) === "/" ? p : "/" + p };
       }
+      var pair = raw.match(/^[?#]?(token|sub|sub_token|subscription|subscription_token)=([^&#\s]+)/i);
+      if (pair) return { token: cleanToken(pair[2]) };
       if (!/\s/.test(raw) && raw.indexOf("/") === -1) return { token: cleanToken(raw) };
       return null;
     }
@@ -1546,11 +1630,10 @@
 
     function detect() {
       var d = parseInput(location.href) || parseInput(location.hash.replace(/^#/, ""));
-      if (d && d.token) return makeCtx(d.panel || "", d);
-      var qs = new URLSearchParams(location.search);
-      var panel = qs.get("panel") || qs.get("panel_url") || location.origin;
-      for (var i = 0; i < TOKEN_KEYS.length; i++) if (qs.get(TOKEN_KEYS[i])) return makeCtx(panel, qs.get(TOKEN_KEYS[i]));
-      return null;
+      var c = d && d.token ? makeCtx("", d) : null;
+      // A link must not be able to show another server's content on this domain.
+      if (c && /^https?:$/.test(location.protocol) && !sameOrigin(c.panel)) return null;
+      return c;
     }
 
     function req(url, opt, ms) {
@@ -1563,7 +1646,7 @@
 
     function getInfo() {
       return req(S.ctx.infoUrl, { credentials: "same-origin", headers: { Accept: "application/json" } }, 8000).then(function (r) {
-        if (!r.ok) throw new Error("خطا");
+        if (!r.ok) throw new Error("خطا در دریافت اطلاعات (" + r.status + ")");
         return r.json().then(function (d) {
           var u = d && (d.user || d.data || d);
           if (d && u && u !== d && typeof u === "object") u = Object.assign({}, d, u);
@@ -1601,15 +1684,15 @@
           }
           return l.filter(function (x) { return /^[a-z][a-z0-9+.-]*:\/\//i.test(x) || /^\[Interface\]/i.test(x); });
         })
-        .catch(function () { return []; });
+        .catch(function () { return null; });
     }
 
-    function fetchLinks() {
-      return getLinks(S.ctx.linksUrl).then(function (l) {
-        return l.length ? l : getLinks(S.ctx.rawUrl);
-      }).then(function (l) {
-        return l.length ? l : getLinks(S.ctx.subUrl);
-      });
+    // Older panels serve the links from /raw or the subscription URL itself. Those are
+    // tried only after a real empty answer, not after a timeout or a network error.
+    function fetchLinks(c) {
+      return [c.linksUrl, c.rawUrl, c.subUrl].reduce(function (chain, url) {
+        return chain.then(function (l) { return l && !l.length ? getLinks(url) : l; });
+      }, Promise.resolve([])).then(function (l) { return l || []; });
     }
 
     function fetchApps() {
@@ -1717,7 +1800,7 @@
     }
 
     function safe(v) {
-      try { return decodeURIComponent(String(v || "").replace(/\+/g, "%20")).trim(); }
+      try { return decodeURIComponent(String(v || "")).trim(); }
       catch (e) { return String(v || "").trim(); }
     }
 
@@ -1776,13 +1859,16 @@
         : faNum(Math.floor(capN)) + " دستگاه";
 
       var txt = announce(S.hdr.announce || "");
-      var url = S.hdr.announceUrl || "";
+      var url = safeUrl(S.hdr.announceUrl);
       $("notice").classList.toggle("on", !!(txt || url));
-      $("notice-t").innerHTML = esc(txt) + (url ? ' · <a href="' + esc(url) + '" target="_blank" rel="noopener">بیشتر</a>' : "");
+      $("notice-t").innerHTML = esc(txt) + (txt && url ? " · " : "") + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">بیشتر</a>' : "");
 
       var used = Number(g(u, ["used_traffic", "used", "consumed_traffic"]) || 0);
       var limit = Number(g(u, ["data_limit", "traffic_limit", "total_traffic"]) || 0);
       var ex = g(u, ["expire", "expire_date", "expiry_time", "end_time"]);
+      // on_hold: the service period has not started yet, so show its full length;
+      // on_hold_timeout is only the activation deadline.
+      var holdDays = st === "on_hold" && u.on_hold_expire_duration ? Math.max(1, Math.ceil(Number(u.on_hold_expire_duration) / 86400)) : 0;
       if (st === "on_hold" && u.on_hold_timeout) ex = u.on_hold_timeout;
 
       var remain = limit > 0 ? Math.max(0, limit - used) : null;
@@ -1804,7 +1890,11 @@
       var expPct = null;
       var expInfinite = false;
 
-      if (!ex) {
+      if (holdDays) {
+        remText = totText = faNum(holdDays) + " روز";
+        usedText = faNum(0) + " روز";
+        expPct = 100;
+      } else if (!ex) {
         remText = "∞";
         totText = "∞";
         expPct = 100;
@@ -1838,7 +1928,7 @@
       setBar($("exp-bar-wrap"), $("exp-bar"), expPct, expTone, $("exp-pct"), $("exp-bar-row"), expInfinite ? "∞" : null);
       $("exp-title").classList.toggle("alert", expLow);
 
-      $("renew-alert").classList.toggle("on", has && (st !== "active" || volLow || expLow));
+      $("renew-alert").classList.toggle("on", has && ((st !== "active" && st !== "on_hold") || volLow || expLow));
     }
 
     function proto(r) {
@@ -1848,6 +1938,8 @@
       if (r.indexOf("trojan://") === 0) return "Trojan";
       if (r.indexOf("wireguard://") === 0 || r.indexOf("[interface]") === 0) return "WireGuard";
       if (r.indexOf("ss://") === 0) return "SS";
+      if (r.indexOf("hysteria") === 0 || r.indexOf("hy2://") === 0) return "Hysteria";
+      if (r.indexOf("tuic://") === 0) return "TUIC";
       return "Proxy";
     }
 
@@ -1861,7 +1953,7 @@
         var u = new URL(r);
         var h = safe(u.hash.replace(/^#/, ""));
         if (h) return h;
-        return safe(u.searchParams.get("name") || u.searchParams.get("remark") || "");
+        return (u.searchParams.get("name") || u.searchParams.get("remark") || "").trim();
       } catch (e) {}
       var i = r.indexOf("#");
       return i >= 0 ? safe(r.slice(i + 1)) : "";
@@ -1869,17 +1961,15 @@
 
     function buildItems() {
       S.items = [];
-      if (S.ctx) S.items.push({ title: "لینک اشتراک", payload: S.ctx.subUrl });
+      S.items.push({ title: "لینک اشتراک", payload: S.ctx.subUrl });
       S.links.forEach(function (r, i) {
         S.items.push({ title: cfgName(r) || proto(r) + " " + faNum(i + 1), payload: r });
       });
-      return S.items;
     }
 
     function paintCfgs() {
-      var items = buildItems();
-      if (!items.length) { $("cfg-list").innerHTML = '<div class="empty">کانفیگی نیست</div>'; return; }
-      $("cfg-list").innerHTML = items.map(function (it, i) {
+      buildItems();
+      $("cfg-list").innerHTML = S.items.map(function (it, i) {
         var wg = wgText(it.payload);
         return '<div class="cfg-item" data-i="' + i + '">' +
           '<span class="cfg-name">' + esc(it.title) + '</span>' +
@@ -1904,6 +1994,13 @@
       return v || "other";
     }
 
+    // Panel value first; without one, the app name counts only if it names a platform.
+    function appPlatform(value, name) {
+      if (value) return platKey(value);
+      var guess = platKey(name);
+      return PLAT[guess] ? guess : "other";
+    }
+
     function pickFa(v) {
       if (!v) return "";
       if (typeof v === "string") return v;
@@ -1919,7 +2016,7 @@
 
     function filterFaLinks(links) {
       return (links || []).filter(function (item) {
-        return item && item.url && isFaLang(item.language || item.lang || item.locale);
+        return item && safeUrl(item.url) && isFaLang(item.language || item.lang || item.locale);
       });
     }
 
@@ -1934,7 +2031,7 @@
     }
 
     function normApp(a) {
-      if (typeof a === "string") return { name: a, platform: platKey(a), links: [], importUrl: "", importLabel: "", desc: "", recommended: false };
+      if (typeof a === "string") return { name: a, platform: appPlatform("", a), links: [], importUrl: "", importLabel: "", desc: "", recommended: false };
       a = a || {};
       var rawName = a.name || a.title || a.app || "اپ";
       var links = a.download_links || a.downloads || a.links || [];
@@ -1946,9 +2043,9 @@
       }));
       return {
         name: pickFa(rawName) || (typeof rawName === "string" ? rawName : "اپ"),
-        platform: platKey(a.platform || a.os || rawName),
+        platform: appPlatform(a.platform || a.os, pickFa(rawName)),
         links: links,
-        importUrl: a.import_url || a.import || a.add_url || "",
+        importUrl: safeUrl(a.import_url || a.import || a.add_url),
         importLabel: pickFa(a.import_name || a.import_label) || "افزودن اشتراک",
         desc: pickFa(a.description || a.desc || a.subtitle),
         recommended: isRecommended(a)
@@ -2011,7 +2108,7 @@
       androidtv: _icoTv,
       appletv: _icoTv,
       windows: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h7v6H4V5Zm9 0h7v6h-7V5ZM4 13h7v6H4v-6Zm9 0h7v6h-7v-6Z"/></svg>',
-      linux: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C9.6 3 8 5.1 8 8.1c0 1.5-.5 2.8-1.3 4.1L5 15.4c-.7 1.4.2 2.6 1.6 2.6h10.8c1.4 0 2.3-1.2 1.6-2.6l-1.7-3.2C16.5 10.9 16 9.6 16 8.1 16 5.1 14.4 3 12 3zm-3 16.5L7.8 21M15 19.5l1.2 1.5M10 8h.01M14 8h.01"/></svg>',
+      linux: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-2.4 0-4 2.1-4 5.1 0 1.5-.5 2.8-1.3 4.1L5 15.4C4.3 16.8 5.2 18 6.6 18h10.8c1.4 0 2.3-1.2 1.6-2.6l-1.7-3.2C16.5 10.9 16 9.6 16 8.1 16 5.1 14.4 3 12 3z"/><path d="M9 19.5 7.8 21M15 19.5l1.2 1.5M10 8h.01M14 8h.01"/></svg>',
       web: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.3 2.5 3.5 5.5 3.5 9S14.3 18.5 12 21M12 3C9.7 5.5 8.5 8.5 8.5 12S9.7 18.5 12 21"/></svg>',
       other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>'
     };
@@ -2056,14 +2153,9 @@
       open("m-apps");
     }
 
-    var APPS_TITLE_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
-
     function paintApps() {
-      var shell = function (inner) {
-        return '<div class="apps-panel"><div class="apps-title">' + APPS_TITLE_ICO + 'اپلیکیشن‌ها</div><div class="apps-body">' + inner + '</div></div>';
-      };
       if (!S.apps.length) {
-        $("apps").innerHTML = shell('<div class="empty">اپلیکیشنی نیست</div>');
+        $("apps-body").innerHTML = '<div class="empty">اپلیکیشنی نیست</div>';
         return;
       }
       var groups = groupApps();
@@ -2077,7 +2169,7 @@
         keys = [current].concat(keys.filter(function (k) { return k !== current; }));
       }
 
-      $("apps").innerHTML = shell(
+      $("apps-body").innerHTML =
         '<div class="os-grid">' + keys.map(function (k) {
           var mine = k === current;
           return '<button type="button" class="os-tile ' + esc(k) + (mine ? " current" : "") + '" data-os="' + esc(k) + '">' +
@@ -2087,8 +2179,7 @@
               : '<span class="os-logo">' + platIcon(k) + '</span>') +
             '<span class="os-name">' + esc(PLAT[k] || k) + '</span>' +
             '</span></button>';
-        }).join("") + '</div>'
-      );
+        }).join("") + '</div>';
     }
 
     function qrLib() {
@@ -2099,7 +2190,11 @@
         s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
         s.async = true;
         s.onload = ok;
-        s.onerror = fail;
+        s.onerror = function () {
+          S.qr = null;
+          s.remove();
+          fail(new Error("QR library failed to load"));
+        };
         document.head.appendChild(s);
       });
       return S.qr;
@@ -2115,8 +2210,8 @@
             text: text,
             width: 200,
             height: 200,
-            colorDark: "#e8eef4",
-            colorLight: "rgba(0,0,0,0)",
+            colorDark: "#10151c",
+            colorLight: "#ffffff",
             correctLevel: QRCode.CorrectLevel.M
           });
           var c = el.querySelector("canvas");
@@ -2132,7 +2227,8 @@
       cpBtn.innerHTML = ICO.copy;
       cpBtn.classList.remove("copied");
       cpBtn.disabled = false;
-      showQr(payload);
+      // The WireGuard app scans the .conf text, not the wireguard:// link.
+      showQr(wgText(payload) || payload);
       open("m-sub");
     }
 
@@ -2207,24 +2303,42 @@
       setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
     }
 
+    function showLogin(message) {
+      S.ctx = null;
+      load(false);
+      $("login-error").textContent = message || "";
+      $("login-error").classList.toggle("on", !!message);
+      $("wrap").classList.add("login-on");
+    }
+
     function boot(c) {
+      $("wrap").classList.remove("login-on");
+      $("login-input").value = c.subUrl;
       S.ctx = c;
       S.user = null;
       S.hdr = {};
       S.links = [];
       S.apps = [];
-      localStorage.setItem(LS.panel, c.panel);
-      localStorage.setItem(LS.token, c.subUrl);
       load(true);
-      fetchLinks().then(function (l) {
+      fetchLinks(c).then(function (l) {
         if (S.ctx !== c) return;
         S.links = l;
         if ($("m-cfg").classList.contains("on")) paintCfgs();
       });
-      fetchApps().then(function (a) { S.apps = a; paintApps(); });
-      getInfo().then(function (r) { S.user = r.user; S.hdr = r.hdr; paint(); })
-        .catch(function () {})
-        .finally(function () { load(false); });
+      fetchApps().then(function (a) { if (S.ctx === c) { S.apps = a; paintApps(); } });
+      getInfo().then(function (r) {
+        if (S.ctx !== c) return;
+        S.user = r.user;
+        S.hdr = r.hdr;
+        storageSet(LS.panel, c.panel);
+        storageSet(LS.token, c.subUrl);
+        paint();
+        load(false);
+      }).catch(function (e) {
+        if (S.ctx !== c) return;
+        var message = e && /^خطا/.test(e.message) ? e.message : "خطا در دریافت اطلاعات";
+        showLogin(message);
+      });
     }
 
     $("btn-sub").onclick = function () { if (S.ctx) openSub("لینک اشتراک", S.ctx.subUrl); };
@@ -2257,14 +2371,23 @@
       if (e.key === "Escape") { close("m-sub"); close("m-cfg"); close("m-apps"); }
     };
 
+    $("login").onsubmit = function (e) {
+      e.preventDefault();
+      var typed = makeCtx("", $("login-input").value);
+      if (typed) boot(typed);
+      else showLogin("لینک یا توکن معتبر نیست");
+    };
+
     var auto = detect();
     if (auto) boot(auto);
     else {
       var c = makeCtx(CFG.panelUrl || CFG.panel || "", CFG.subscriptionUrl || CFG.token || CFG.sub || "");
       if (c) boot(c);
       else {
-        var p = localStorage.getItem(LS.panel), t = localStorage.getItem(LS.token);
-        if (p && t) { c = makeCtx(p, t); if (c) boot(c); }
+        var p = storageGet(LS.panel), t = storageGet(LS.token);
+        c = p && t ? makeCtx(p, t) : null;
+        if (c) boot(c);
+        else showLogin("");
       }
     }
   })();
